@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+skill="$(cd -P "$(dirname "$0")" && pwd)"
+# Installed skills link to the project. In the source tree it is two levels up.
+if [ -d "$skill/source" ]; then
+    root="$skill/source"
+else
+    root="$skill/../.."
+fi
+exec "$root/photo-curator" "$@"
