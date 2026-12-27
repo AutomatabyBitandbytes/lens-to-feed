@@ -1,7 +1,6 @@
 import CoreLocation
 import Foundation
 import ImageIO
-import UniformTypeIdentifiers
 import Vision
 
 func emit(_ object: Any) throws {
@@ -51,39 +50,12 @@ func run() throws {
     RunLoop.main.run()
     return
   }
-  let buffer = NSMutableData()
   let caption = args[1] == "caption"
   let url = URL(fileURLWithPath: args[caption ? 2 : 1])
-  let opts: [CFString: Any] = [
-    kCGImageSourceShouldCacheImmediately: true, kCGImageSourceCreateThumbnailFromImageAlways: true,
-    kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: caption ? 768 : 1280,
-  ]
   guard let src = CGImageSourceCreateWithURL(url as CFURL, nil) else { throw Failure.source }
-  guard
-    let original = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
-  else { throw Failure.image }
-  guard
-    let dest = CGImageDestinationCreateWithData(buffer, UTType.jpeg.identifier as CFString, 1, nil)
-  else { throw Failure.invalid }
-  guard
-    let ctx = CGContext(
-      data: nil, width: original.width, height: original.height, bitsPerComponent: 8,
-      bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-  else { throw Failure.invalid }
-  ctx.draw(original, in: CGRect(x: 0, y: 0, width: original.width, height: original.height))
-  if let pixels = ctx.data,
-    UnsafeRawBufferPointer(start: pixels, count: ctx.bytesPerRow * ctx.height).allSatisfy({
-      $0 == 0
-    })
-  {
-    throw Failure.emptyPixelBuffer
-  }
-  guard let image = ctx.makeImage() else { throw Failure.invalid }
-  CGImageDestinationAddImage(dest, image, nil)
-  guard CGImageDestinationFinalize(dest) else { throw Failure.invalid }
+  let (image, buffer) = try renderPreview(src, caption: caption)
   if caption {
-    FileHandle.standardOutput.write(buffer as Data)
+    FileHandle.standardOutput.write(buffer)
     return
   }
   try buffer.write(to: URL(fileURLWithPath: args[2]), options: .atomic)
@@ -122,8 +94,12 @@ func run() throws {
   } catch { result["feature_error"] = error.localizedDescription }
   try emit(result)
 }
-enum Failure: Error { case invalid, source, image, emptyPixelBuffer }
-do { try run() } catch {
-  fputs("\(error)\n", stderr)
-  exit(1)
+@main
+struct VisionCLI {
+  static func main() {
+    do { try run() } catch {
+      fputs("\(error)\n", stderr)
+      exit(1)
+    }
+  }
 }

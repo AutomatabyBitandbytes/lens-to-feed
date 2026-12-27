@@ -38,10 +38,15 @@ class Pipeline(unittest.TestCase):
         with patch('sys.argv',args), patch('sys.stderr',new_callable=io.StringIO) as err:
             c.main()
             self.assertEqual(err.getvalue(),'')
+        review = self.project/'review.html'
+        self.assertFalse(review.exists())
+        review.write_text('old snapshot')
         (self.root/'added.png').write_bytes(b'added')
         args = ['photo-curator','--input',str(self.root),'--project',str(self.project),'--no-llm','--progress']
         with patch('sys.argv',args), patch('sys.stderr',new_callable=io.StringIO) as err:
             self.assertEqual(c.main()['images'],4)
+            self.assertEqual(review.read_text(),'old snapshot')
+            self.assertNotIn('review.html',err.getvalue())
             for msg in ('Existing','Locations [1/1]','Posts and captions','Done.'):
                 self.assertIn(msg,err.getvalue())
 
@@ -78,7 +83,8 @@ class Pipeline(unittest.TestCase):
         (self.root/'bad.jpg').unlink()
         c.analyze(self.root,self.project,True)
         old = self.read()
-        old['posts'][0].update(caption='Keep this',caption_pending=False)
+        self.assertIs(old['posts'][0]['posted'],False)
+        old['posts'][0].update(caption='Keep this',caption_pending=False,posted=True)
         c.save(self.project/'project.json',old)
         (self.root/'a.HEIF').rename(self.root/'renamed.jpeg')
         (self.root/'c.heic').unlink()
@@ -91,6 +97,8 @@ class Pipeline(unittest.TestCase):
         doc = self.read()
         self.assertEqual(doc['posts'][0]['image_ids'],old['posts'][0]['image_ids'])
         self.assertEqual(doc['posts'][0]['caption'],'Keep this')
+        self.assertIs(doc['posts'][0]['posted'],True)
+        self.assertIs(doc['posts'][1]['posted'],False)
         self.assertTrue(Path(doc['posts'][0]['images'][0]['path']).exists())
         self.assertEqual(doc['missing'],['c.heic'])
         self.assertEqual((result['new_images'],result['new_posts']),(2,1))
@@ -185,12 +193,13 @@ class Pipeline(unittest.TestCase):
     @patch('analyzer.curator.infer')
     def test_incremental(self,infer,native,*_):
         infer.side_effect = [dict(city='Paris',confidence='high',evidence='Eiffel Tower',evidence_type='landmark'),{},
-                             dict(posts=[dict(images=[2,1],caption='Afternoon',hashtags=['#Paris'])])]
+                             dict(posts=[dict(images=[2,1],caption='Afternoon',hashtags=['#Paris'],location={'city':'Paris'})])]
         c.analyze(self.root,self.project)
         doc = self.read()
         self.assertEqual(len(doc['errors']),1)
         self.assertEqual(doc['images'][0]['aesthetics']['score'],10)
         self.assertEqual(doc['images'][0]['location']['city'],'Paris')
+        self.assertEqual(doc['posts'][0]['location'],{'city':'Paris'})
         self.assertIsNone(doc['images'][2]['location'])
         duplicate = doc['images'][1]
         self.assertTrue(duplicate['excluded'])
@@ -284,8 +293,8 @@ class Pipeline(unittest.TestCase):
         item['location']=c.assess_location(item,value,'codex')
         doc=dict(images=[item],posts=[dict(image_ids=['photo'],caption='Still water')],summary={},source_directory='/photos')
         c.finalize(doc)
-        self.assertEqual(doc['posts'][0]['location'],dict(landmark='Mount Fuji',country='Japan'))
-        self.assertEqual(item['location_checks'][0]['place'],doc['posts'][0]['location'])
+        self.assertIsNone(doc['posts'][0]['location'])
+        self.assertEqual(item['location_checks'][0]['place'],dict(landmark='Mount Fuji',country='Japan'))
 
     def test_featured_place_across_carousel(self):
         images=[dict(id=str(n),filename=str(n),aesthetics={'score':90},location=place)
@@ -293,7 +302,7 @@ class Pipeline(unittest.TestCase):
         post=dict(image_ids=['0','1'],caption='Mount Fuji')
         doc=dict(images=images,posts=[post],summary={},source_directory='/photos')
         c.finalize(doc)
-        self.assertEqual(post['location']['landmark'],'Mount Fuji')
+        self.assertIsNone(post['location'])
         post['location']={'name':'Lake Kawaguchi'}
         c.finalize(doc)
         self.assertEqual(post['location'],{'name':'Lake Kawaguchi'})

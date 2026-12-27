@@ -9,13 +9,6 @@ function placeName(place) {
   if(typeof place==="string")return place;
   return placeKeys.map(k=>place?.[k]).find(v=>v?.trim())||"";
 }
-function suggestedPlace(images) {
-  for(const key of placeKeys){
-    const place=images.find(i=>i.location?.[key]?.trim())?.location;
-    if(place)return place;
-  }
-  return null;
-}
 class Collection {
   constructor(input) {
     const {analysis:a, draft:d}=input;
@@ -41,15 +34,17 @@ class Collection {
     for(const p of a.posts??a.suggested_posts) {
       const ids=p.image_ids.filter(id=>!known.has(id) && !this.image(id).excluded);
       if(!ids.length) continue;
-      const place=("location" in p ? p.location : suggestedPlace(ids.map(id=>this.image(id))))||{};
+      const place=p.location||{};
       const post=this.make(ids,p.id);
-      Object.assign(post,{title:p.title||"",caption:p.caption||"",hashtags:p.hashtags.join(" "),
+      Object.assign(post,{posted:p.posted,title:p.title||"",caption:p.caption||"",hashtags:(p.hashtags||[]).join(" "),
         location:placeName(place),originalPlace:placeName(place)?place:null,
         stale:ids.length!==p.image_ids.length});
       this.state.posts.push(post);
     }
     this.check();
     for(const p of this.posts){
+      if(p.posted===undefined)p.posted=false;
+      requireThat(typeof p.posted==="boolean","Post field posted must be a boolean.");
       delete p.status;
       if(p.location===undefined){
         const legacy=Object.fromEntries(placeKeys.filter(k=>p[k]).map(k=>[k,p[k]]));
@@ -61,7 +56,7 @@ class Collection {
   }
   image(id){const i=this.images.get(id);requireThat(i,"An image referenced by the post is missing from the project.");return i;}
   make(ids,id) {
-    return {id:id||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join(""),ids,title:"",caption:"",hashtags:"",location:placeName(suggestedPlace(ids.map(id=>this.image(id)))),stale:false};
+    return {id:id||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join(""),ids,posted:false,title:"",caption:"",hashtags:"",location:"",stale:false};
   }
   get posts(){return this.state.posts}
   get dirty(){return this.saved!==JSON.stringify(this.state)}
@@ -97,6 +92,7 @@ class Collection {
   }
   revise(p){p.stale=true}
   field(p,k,v) {
+    requireThat(!p.posted && ["title","caption","hashtags","location"].includes(k),"This field is read-only.");
     this.change(()=>{
       p[k]=v;
       if(k==="location")p.stale=true;
@@ -106,6 +102,8 @@ class Collection {
   move(ids,target,index,exclude=false) {
     requireThat(ids.length,"Select at least one photo.");
     const chosen=new Set(ids);
+    requireThat(!this.post(target)?.posted && !this.posts.some(p=>p.posted && p.ids.some(id=>chosen.has(id))),
+      "Posted photos cannot be moved or changed.");
     this.change(()=>{
       const dest=this.post(target);
       for(const p of this.posts){
@@ -129,7 +127,7 @@ class Collection {
     return {project_id:this.id,excluded:this.state.excluded.slice(),unassigned:this.unassigned,posts:this.posts.map(p=>{
       const name=p.location.trim();
       const location=!name?null:name===placeName(p.originalPlace)?p.originalPlace:{name};
-      return {id:p.id,image_ids:p.ids.slice(),title:p.title,type:p.ids.length===1?"single":"carousel",
+      return {id:p.id,posted:p.posted,image_ids:p.ids.slice(),title:p.title,type:p.ids.length===1?"single":"carousel",
         location,caption:p.caption,hashtags:tags(p.hashtags),
         average_score:this.score(p),caption_pending:!p.caption.trim()};
     })};

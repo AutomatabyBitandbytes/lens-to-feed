@@ -3,8 +3,8 @@ set -eu
 root="$(cd -P "$(dirname "$0")" && pwd)"
 source_file="$root/analyzer/Vision.swift"
 binary="$root/.build/vision"
-if [ ! -x "$binary" ] || [ "$source_file" -nt "$binary" ]; then
+if [ ! -x "$binary" ] || [ "$root/shared/Preview.swift" -nt "$binary" ] || [ "$source_file" -nt "$binary" ]; then
     mkdir -p "$root/.build"
-    swiftc -O -module-cache-path "$root/.build/modules" "$source_file" -o "$binary"
+    swiftc -O -parse-as-library "$root/shared/Preview.swift" -module-cache-path "$root/.build/modules" "$source_file" -o "$binary"
 fi
 exec python3 "$root/analyzer/curator.py" "$@"

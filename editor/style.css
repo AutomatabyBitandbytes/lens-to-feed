@@ -5,7 +5,8 @@ header,footer,.row,.brand,.controls,.tools,.strip,.tabs{display:flex;align-items
 header,footer{padding:0 20px;background:#fff;border-bottom:1px solid var(--line)}
 footer{border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .brand{font-size:19px;font-weight:650;letter-spacing:-.7px;margin-right:12px}
-.brand svg,.green{color:var(--green)}
+.brand img{object-fit:contain;flex:none}
+.green{color:var(--green)}
 .space{flex:1}
 button,input,textarea,select{font:inherit;color:inherit}
 button,select{cursor:pointer;background:white;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;font-weight:550;white-space:nowrap}
@@ -14,7 +15,7 @@ button:disabled{opacity:.42;cursor:default}
 .primary,.primary:hover{color:white;background:var(--green);border-color:var(--green)}
 .primary:hover{background:#005441}
 button[data-act=undo],button[data-act=redo]{font-size:20px;padding:3px 9px}
-#project{max-width:22vw;overflow:hidden;text-overflow:ellipsis}
+#project{min-width:0;max-width:22vw;overflow:hidden;text-overflow:ellipsis}
 #saved,.muted{color:var(--muted);font-size:12px}
 main{min-height:0;display:grid;grid-template-columns:clamp(236px,21vw,322px) 1fr clamp(302px,26vw,390px)}
 .welcome{grid-column:1/-1;text-align:center;align-self:center}
@@ -29,7 +30,7 @@ h2{font-size:20px;letter-spacing:-.6px}
 h3{font-size:15px}
 small,.eyebrow{font-size:11px;letter-spacing:1.2px;font-weight:650;color:var(--muted)}
 .tabs{gap:4px;padding-top:14px}
-.tabs button{border:none;flex:1;padding:7px 5px}
+.tabs button{border:none;font-size:11px;padding:7px 3px;white-space:normal;flex:auto}
 .active,.tabs button.active,.post.active{background:#e2f1e9;color:#075e48}
 .list,.fields{overflow:auto;flex:1}
 .list{padding:0 10px 15px}
@@ -96,3 +97,11 @@ figcaption{padding:8px}
 #places:not(:empty){margin-top:7px;max-height:200px;overflow:auto;color:var(--muted);font-size:12px}
 #places button{display:block;width:100%;text-align:left;white-space:normal;border:none;padding:9px;color:#213932}
 #places span{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+
+.publication,.post span .publication{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;margin-top:3px}
+.publication.posted,.post span .publication.posted{color:var(--green)}
+.fields :read-only:is(input,textarea){background:#f4f5f3;color:inherit}
+
+#refresh{min-width:132px}
+dialog.small ul{max-height:45vh;overflow:auto;overflow-wrap:anywhere;padding-left:18px}
+dialog.small li{margin-bottom:8px}

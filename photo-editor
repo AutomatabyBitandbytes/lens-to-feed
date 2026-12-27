@@ -2,8 +2,8 @@
 set -eu
 root="$(cd "$(dirname "$0")" && pwd)"
 binary="$root/.build/photo-editor"
-if [ ! -x "$binary" ] || [ "$root/editor/main.swift" -nt "$binary" ] || [ "$root/editor/Project.swift" -nt "$binary" ]; then
+if [ ! -x "$binary" ] || [ "$root/editor/AnalysisCache.swift" -nt "$binary" ] || [ "$root/shared/Preview.swift" -nt "$binary" ] || [ "$root/editor/main.swift" -nt "$binary" ] || [ "$root/editor/Project.swift" -nt "$binary" ]; then
     mkdir -p "$root/.build"
-    swiftc -module-cache-path "$root/.build/modules" "$root/editor/Project.swift" "$root/editor/main.swift" -o "$binary"
+    swiftc "$root/shared/Preview.swift" "$root/editor/AnalysisCache.swift" -module-cache-path "$root/.build/modules" "$root/editor/Project.swift" "$root/editor/main.swift" -o "$binary"
 fi
 exec "$binary" "$root/editor" "$@"

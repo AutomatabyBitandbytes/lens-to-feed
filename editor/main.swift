@@ -48,6 +48,7 @@ final class Editor: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply,
   var window: NSWindow!
   var web: WKWebView!
   let args = CommandLine.arguments
+  var editorDirectory: URL { URL(fileURLWithPath: args[1], isDirectory: true) }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let menu = NSMenu()
@@ -80,19 +81,35 @@ final class Editor: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply,
     window.center()
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
-    let dir = URL(fileURLWithPath: args[1])
+    let dir = editorDirectory
     web.loadFileURL(dir.appendingPathComponent("index.html"), allowingReadAccessTo: dir)
   }
   func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
-    guard let url = task.request.url, let file = project?.thumbnails[url.lastPathComponent],
-      let data = try? Data(contentsOf: file)
-    else {
+    let file: URL
+    let mimeType: String
+    guard let url = task.request.url else {
+      task.didFailWithError(URLError(.badURL))
+      return
+    }
+    if url.absoluteString == "photo://asset/logo.png" {
+      file = editorDirectory.deletingLastPathComponent().appendingPathComponent("assets/logo.png")
+      mimeType = "image/png"
+    } else if url.host == "preview",
+      let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
+      let thumbnail = project?.thumbnails[id] {
+      file = thumbnail
+      mimeType = "image/jpeg"
+    } else {
+      task.didFailWithError(URLError(.fileDoesNotExist))
+      return
+    }
+    guard let data = try? Data(contentsOf: file) else {
       task.didFailWithError(URLError(.fileDoesNotExist))
       return
     }
     task.didReceive(
       URLResponse(
-        url: url, mimeType: "image/jpeg", expectedContentLength: data.count, textEncodingName: nil))
+        url: url, mimeType: mimeType, expectedContentLength: data.count, textEncodingName: nil))
     task.didReceive(data)
     task.didFinish()
   }
@@ -169,6 +186,29 @@ final class Editor: NSObject, NSWindowDelegate, WKScriptMessageHandlerWithReply,
         project = pending
         self.pending = nil
         dirty = false
+      case "refresh":
+        guard let project, !busy else { throw Problem("Project unavailable or busy.") }
+        busy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+          do {
+            let (updated, result) = try project.refreshPreviews { done, total in
+              DispatchQueue.main.async {
+                self.web.evaluateJavaScript("refreshProgress(\(done),\(total))")
+              }
+            }
+            DispatchQueue.main.async {
+              self.project = updated
+              self.busy = false
+              reply(result, nil)
+            }
+          } catch {
+            DispatchQueue.main.async {
+              self.busy = false
+              reply(nil, error.localizedDescription)
+            }
+          }
+        }
+        return
       case "save":
         guard let project, let data = body["data"] as? Object, !busy else {
           throw Problem("Project unavailable or busy.")
