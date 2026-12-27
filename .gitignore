@@ -3,3 +3,29 @@
 __pycache__/
 .DS_Store
 .venv
+
+# Generated photo projects
+project.json
+project.json.bak
+project.toml
+analysis.json
+draft.json
+posts.json
+review.html
+thumbnails/
+cache/
+.lock
+
+# Local credentials and configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local databases
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
